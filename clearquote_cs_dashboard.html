@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ClearQuote · Customer Success Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --surface: #ffffff;
+    --surface2: #f9f8f5;
+    --border: #e2e0d9;
+    --text: #1a1915;
+    --muted: #6b6960;
+    --accent: #1a6b4a;
+    --accent2: #e8f4ef;
+    --warn: #b45309;
+    --danger: #991b1b;
+    --info: #1d4ed8;
+    --badge-active: #d1fae5; --badge-active-text: #065f46;
+    --badge-atrisk: #fef3c7; --badge-atrisk-text: #92400e;
+    --badge-churned: #fee2e2; --badge-churned-text: #991b1b;
+    --badge-starter: #f3f4f6; --badge-starter-text: #374151;
+    --badge-growth: #dbeafe; --badge-growth-text: #1e40af;
+    --badge-pro: #ede9fe; --badge-pro-text: #5b21b6;
+    --badge-ent: #fce7f3; --badge-ent-text: #9d174d;
+    --tab-active-bg: #1a1915;
+    --tab-active-text: #f4f3ef;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 20px; }
+  .header-right span { font-size: 12px; color: var(--muted); }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #1a1915; color: #f4f3ef;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600;
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    gap: 2px;
+  }
+  .tab-btn {
+    padding: 14px 18px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
+
+  /* ── LAYOUT ── */
+  .main { padding: 24px 28px; max-width: 1400px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── STAT CARDS ── */
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+  .stat-value { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .stat-green { color: #065f46; }
+  .stat-red { color: #991b1b; }
+
+  /* ── SECTION GRID ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-full { margin-bottom: 16px; }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; letter-spacing: -0.2px; }
+  .card-meta { font-size: 11px; color: var(--muted); }
+
+  /* ── TABLE ── */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .tbl th {
+    text-align: left;
+    padding: 8px 10px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .tbl td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .tbl tr:last-child td { border-bottom: none; }
+  .tbl tr:hover td { background: var(--surface2); }
+
+  /* ── BADGES ── */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  .badge-active { background: var(--badge-active); color: var(--badge-active-text); }
+  .badge-atrisk { background: var(--badge-atrisk); color: var(--badge-atrisk-text); }
+  .badge-churned { background: var(--badge-churned); color: var(--badge-churned-text); }
+  .badge-starter { background: var(--badge-starter); color: var(--badge-starter-text); }
+  .badge-growth { background: var(--badge-growth); color: var(--badge-growth-text); }
+  .badge-professional { background: var(--badge-pro); color: var(--badge-pro-text); }
+  .badge-enterprise { background: var(--badge-ent); color: var(--badge-ent-text); }
+  .badge-open { background: #dbeafe; color: #1e3a8a; }
+  .badge-inprogress { background: #e0f2fe; color: #0c4a6e; }
+  .badge-resolved { background: #d1fae5; color: #064e3b; }
+  .badge-escalated { background: #fee2e2; color: #7f1d1d; }
+  .badge-waitingoncustomer { background: #fef9c3; color: #713f12; }
+  .badge-critical { background: #fee2e2; color: #991b1b; }
+  .badge-high { background: #fef3c7; color: #92400e; }
+  .badge-medium { background: #dbeafe; color: #1e40af; }
+  .badge-low { background: #f3f4f6; color: #374151; }
+
+  /* ── SEARCH / FILTER ── */
+  .filter-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .search-box {
+    flex: 1; min-width: 200px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  select.filter-sel {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* ── PROGRESS BAR ── */
+  .pbar { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .pbar-fill { height: 100%; border-radius: 4px; }
+  .pbar-green { background: #10b981; }
+  .pbar-amber { background: #f59e0b; }
+  .pbar-red { background: #ef4444; }
+
+  /* ── MAP CONTAINER ── */
+  #us-map { width: 100%; }
+
+  /* ── CHART WRAP ── */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── LEGEND ── */
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── TICKET ITEM ── */
+  .ticket-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .ticket-row:last-child { border-bottom: none; }
+  .ticket-icon { width: 30px; height: 30px; border-radius: 8px; background: #f3f4f6; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; margin-top: 2px; }
+  .ticket-body { flex: 1; }
+  .ticket-subject { font-size: 12px; font-weight: 500; margin-bottom: 2px; }
+  .ticket-meta { font-size: 11px; color: var(--muted); }
+  .ticket-right { text-align: right; flex-shrink: 0; }
+  .csat-stars { color: #f59e0b; font-size: 11px; }
+
+  /* ── FLEET BAR ── */
+  .fleet-bar { display: flex; height: 14px; border-radius: 6px; overflow: hidden; margin-bottom: 6px; }
+  .fleet-segment { height: 100%; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 800px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .main { padding: 16px; }
+    .header { padding: 0 16px; }
+    .tabs { padding: 0 16px; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    ClearQuote
+    <span style="color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 4px;">Customer Success</span>
+  </div>
+  <div class="header-right">
+    <span>Last synced: just now</span>
+    <div class="avatar">CS</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('overview')">Customer Overview</button>
+  <button class="tab-btn" onclick="switchTab('usage')">Usage Metrics</button>
+  <button class="tab-btn" onclick="switchTab('support')">Support &amp; Comms</button>
+  <button class="tab-btn" onclick="switchTab('fleet')">Fleet Distribution</button>
+</div>
+
+<div class="main">
+
+  <!-- ══════════════════════════════════════════════
+       TAB 1 · CUSTOMER OVERVIEW
+  ══════════════════════════════════════════════ -->
+  <div id="tab-overview" class="tab-panel active">
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Customers</div>
+        <div class="stat-value">30</div>
+        <div class="stat-sub">Across 20 US states</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Monthly MRR</div>
+        <div class="stat-value">$<span id="total-mrr"></span></div>
+        <div class="stat-sub">Combined active accounts</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active</div>
+        <div class="stat-value stat-green" id="cnt-active"></div>
+        <div class="stat-sub">Healthy customers</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">At Risk</div>
+        <div class="stat-value stat-red" id="cnt-atrisk"></div>
+        <div class="stat-sub">Needs attention</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Churned</div>
+        <div class="stat-value" style="color:var(--muted)" id="cnt-churned"></div>
+        <div class="stat-sub">Lost accounts</div>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <input class="search-box" type="text" id="cust-search" placeholder="Search by company, city, CSM…" oninput="renderCustomerTable()" />
+      <select class="filter-sel" id="filt-status" onchange="renderCustomerTable()">
+        <option value="">All Statuses</option>
+        <option>Active</option><option>At Risk</option><option>Churned</option>
+      </select>
+      <select class="filter-sel" id="filt-tier" onchange="renderCustomerTable()">
+        <option value="">All Tiers</option>
+        <option>Starter</option><option>Growth</option><option>Professional</option><option>Enterprise</option>
+      </select>
+      <select class="filter-sel" id="filt-csm" onchange="renderCustomerTable()">
+        <option value="">All CSMs</option>
+        <option>James Okafor</option><option>Priya Nair</option><option>Aisha Patel</option>
+        <option>Tom Bennett</option><option>Sofia Reyes</option>
+      </select>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="grid-column: span 2;">
+        <div class="card-header">
+          <div class="card-title">All Customers</div>
+          <div class="card-meta" id="cust-count-label">30 results</div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="tbl" id="customer-table">
+            <thead>
+              <tr>
+                <th>Company</th><th>City / State</th><th>Status</th>
+                <th>Tier</th><th>MRR</th><th>CSM</th><th>Contract Start</th>
+              </tr>
+            </thead>
+            <tbody id="customer-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">MRR by Tier</div></div>
+        <div class="legend" id="tier-legend"></div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="tierChart" role="img" aria-label="Donut chart of MRR by customer tier">MRR breakdown by tier.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">US Customer Map</div></div>
+        <div id="us-map" style="height:240px;"></div>
+      </div>
+    </div>
+
+    <div class="card grid-full">
+      <div class="card-header"><div class="card-title">MRR by CSM</div></div>
+      <div class="chart-wrap" style="height:180px;"><canvas id="csmChart" role="img" aria-label="Bar chart of MRR by CSM">MRR per CSM.</canvas></div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       TAB 2 · USAGE METRICS
+  ══════════════════════════════════════════════ -->
+  <div id="tab-usage" class="tab-panel">
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Avg Monthly Inspections</div>
+        <div class="stat-value" id="avg-insp"></div>
+        <div class="stat-sub">Per customer (Mar-26)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg Damage Rate</div>
+        <div class="stat-value" id="avg-dmg"></div>
+        <div class="stat-sub">Mar-26 latest</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total API Calls</div>
+        <div class="stat-value" id="total-api"></div>
+        <div class="stat-sub">Mar-26 across all</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Drivers</div>
+        <div class="stat-value" id="total-drivers"></div>
+        <div class="stat-sub">Mar-26 aggregate</div>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <select class="filter-sel" id="usage-cust" onchange="renderUsageCharts()">
+        <option value="ALL">All Customers (Aggregate)</option>
+      </select>
+      <select class="filter-sel" id="usage-metric" onchange="renderUsageCharts()">
+        <option value="Inspections">Inspections</option>
+        <option value="Damage Rate (%)">Damage Rate (%)</option>
+        <option value="Active Drivers">Active Drivers</option>
+        <option value="API Calls">API Calls</option>
+      </select>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="grid-column:span 2;">
+        <div class="card-header"><div class="card-title">Monthly Trend</div><div class="card-meta">Jan 2025 – Mar 2026</div></div>
+        <div class="chart-wrap" style="height:260px;"><canvas id="usageTrendChart" role="img" aria-label="Line chart showing monthly metric trend">Monthly usage trend.</canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Top 10 Customers by Inspections (Mar-26)</div></div>
+        <div class="chart-wrap" style="height:320px;"><canvas id="topInspChart" role="img" aria-label="Horizontal bar chart top customers by inspections">Top customers by inspection volume.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Damage Rate Distribution (Mar-26)</div></div>
+        <div class="chart-wrap" style="height:320px;"><canvas id="dmgDistChart" role="img" aria-label="Bar chart of damage rate ranges">Damage rate frequency distribution.</canvas></div>
+      </div>
+    </div>
+
+    <div class="card grid-full">
+      <div class="card-header"><div class="card-title">Customer Usage Detail (Mar-26)</div></div>
+      <div style="overflow-x:auto;">
+        <table class="tbl" id="usage-detail-table">
+          <thead>
+            <tr>
+              <th>Company</th><th>Inspections</th><th>Damage Detected</th>
+              <th>Damage Rate</th><th>Active Drivers</th><th>API Calls</th><th>Reports Exported</th>
+            </tr>
+          </thead>
+          <tbody id="usage-detail-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       TAB 3 · SUPPORT & COMMS
+  ══════════════════════════════════════════════ -->
+  <div id="tab-support" class="tab-panel">
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Tickets</div>
+        <div class="stat-value">80</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Open / Active</div>
+        <div class="stat-value stat-red" id="tkts-open"></div>
+        <div class="stat-sub">Open + In Progress + Escalated</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg CSAT</div>
+        <div class="stat-value stat-green" id="avg-csat"></div>
+        <div class="stat-sub">Out of 5.0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg Resolution</div>
+        <div class="stat-value" id="avg-resolution"></div>
+        <div class="stat-sub">Days (resolved tickets)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Critical Open</div>
+        <div class="stat-value stat-red" id="tkts-critical"></div>
+        <div class="stat-sub">Unresolved criticals</div>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <input class="search-box" type="text" id="tkt-search" placeholder="Search by subject, company, CSM…" oninput="renderTicketTable()" />
+      <select class="filter-sel" id="filt-tkt-status" onchange="renderTicketTable()">
+        <option value="">All Statuses</option>
+        <option>Open</option><option>In Progress</option><option>Resolved</option>
+        <option>Escalated</option><option>Waiting on Customer</option>
+      </select>
+      <select class="filter-sel" id="filt-tkt-priority" onchange="renderTicketTable()">
+        <option value="">All Priorities</option>
+        <option>Critical</option><option>High</option><option>Medium</option><option>Low</option>
+      </select>
+      <select class="filter-sel" id="filt-tkt-channel" onchange="renderTicketTable()">
+        <option value="">All Channels</option>
+        <option>Intercom</option><option>Email</option><option>Slack Connect</option>
+        <option>Phone</option><option>In-App</option>
+      </select>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">By Status</div></div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="tktStatusChart" role="img" aria-label="Donut chart of ticket statuses">Ticket status breakdown.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">By Channel</div></div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="tktChannelChart" role="img" aria-label="Donut chart of ticket channels">Ticket channel distribution.</canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">CSAT by CSM</div></div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="csatCsmChart" role="img" aria-label="Bar chart of CSAT scores by CSM">CSAT score per CSM.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Open Ticket Ageing</div></div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="ageingChart" role="img" aria-label="Bar chart of ticket age buckets">Ticket ageing distribution.</canvas></div>
+      </div>
+    </div>
+
+    <div class="card grid-full">
+      <div class="card-header">
+        <div class="card-title">All Tickets</div>
+        <div class="card-meta" id="tkt-count-label">80 results</div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="tbl" id="ticket-table">
+          <thead>
+            <tr>
+              <th>ID</th><th>Company</th><th>Subject</th><th>Channel</th>
+              <th>Priority</th><th>Status</th><th>CSM</th><th>Created</th><th>Resolution Days</th><th>CSAT</th>
+            </tr>
+          </thead>
+          <tbody id="ticket-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       TAB 4 · FLEET DISTRIBUTION
+  ══════════════════════════════════════════════ -->
+  <div id="tab-fleet" class="tab-panel">
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Vehicles</div>
+        <div class="stat-value" id="total-vehicles"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg Fleet Age</div>
+        <div class="stat-value" id="avg-fleet-age"></div>
+        <div class="stat-sub">Years</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Electric Vans</div>
+        <div class="stat-value" id="total-ev"></div>
+        <div class="stat-sub">Across all fleets</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Top Telematics</div>
+        <div class="stat-value" style="font-size:18px;" id="top-telematic"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Vehicle Type Breakdown</div></div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="vTypeChart" role="img" aria-label="Donut chart of vehicle types across all fleets">Vehicle type distribution.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Telematics Provider</div></div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="telChart" role="img" aria-label="Donut chart of telematics providers">Telematics provider distribution.</canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">FMS Platform</div></div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="fmsChart" role="img" aria-label="Bar chart of FMS platforms">FMS platform usage.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Primary Use Case</div></div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="usecaseChart" role="img" aria-label="Bar chart of primary use cases">Use case distribution.</canvas></div>
+      </div>
+    </div>
+
+    <div class="card grid-full">
+      <div class="card-header"><div class="card-title">Fleet Composition per Customer</div></div>
+      <div style="overflow-x:auto;">
+        <table class="tbl" id="fleet-table">
+          <thead>
+            <tr>
+              <th>Company</th><th>Total</th><th>Composition</th>
+              <th>EV Count</th><th>Avg Age (yrs)</th><th>Telematics</th><th>FMS</th><th>Use Case</th>
+            </tr>
+          </thead>
+          <tbody id="fleet-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ══ DATA ══════════════════════════════════════════════════════
+const CUSTOMERS = [
+  {id:'CQ-1001',name:'Apex Last Mile LLC',city:'New York',state:'NY',lat:40.7128,lng:-74.006,status:'Active',tier:'Starter',start:'2024-05-01',mrr:799,csm:'James Okafor',contact:'Jordan Williams'},
+  {id:'CQ-1002',name:'BlueLine Delivery Co',city:'Los Angeles',state:'CA',lat:34.0522,lng:-118.2437,status:'Churned',tier:'Starter',start:'2024-07-01',mrr:499,csm:'Priya Nair',contact:'Alex Johnson'},
+  {id:'CQ-1003',name:'CitySwift Logistics',city:'Chicago',state:'IL',lat:41.8781,lng:-87.6298,status:'Active',tier:'Starter',start:'2024-04-01',mrr:4999,csm:'Aisha Patel',contact:'Morgan Johnson'},
+  {id:'CQ-1004',name:'DawnRoute Express',city:'Houston',state:'TX',lat:29.7604,lng:-95.3698,status:'At Risk',tier:'Professional',start:'2022-03-01',mrr:4999,csm:'Tom Bennett',contact:'Sam Brown'},
+  {id:'CQ-1005',name:'EagleWing Freight',city:'Phoenix',state:'AZ',lat:33.4484,lng:-112.074,status:'Active',tier:'Growth',start:'2023-02-01',mrr:499,csm:'Tom Bennett',contact:'Alex Brown'},
+  {id:'CQ-1006',name:'Falcon Parcel Services',city:'Philadelphia',state:'PA',lat:39.9526,lng:-75.1652,status:'Active',tier:'Professional',start:'2022-08-01',mrr:2999,csm:'Priya Nair',contact:'Morgan Williams'},
+  {id:'CQ-1007',name:'GridRun Couriers',city:'San Antonio',state:'TX',lat:29.4241,lng:-98.4936,status:'Churned',tier:'Professional',start:'2024-06-01',mrr:2999,csm:'James Okafor',contact:'Alex Williams'},
+  {id:'CQ-1008',name:'HorizonFleet Inc',city:'San Diego',state:'CA',lat:32.7157,lng:-117.1611,status:'Active',tier:'Professional',start:'2022-04-01',mrr:499,csm:'Tom Bennett',contact:'Sam Davis'},
+  {id:'CQ-1009',name:'IronPath Delivery',city:'Dallas',state:'TX',lat:32.7767,lng:-96.797,status:'Active',tier:'Growth',start:'2023-06-01',mrr:799,csm:'Sofia Reyes',contact:'Alex Wilson'},
+  {id:'CQ-1010',name:'JetStop Express',city:'San Jose',state:'CA',lat:37.3382,lng:-121.8863,status:'Active',tier:'Growth',start:'2022-08-01',mrr:1999,csm:'Sofia Reyes',contact:'Casey Johnson'},
+  {id:'CQ-1011',name:'Keystone Dispatch',city:'Austin',state:'TX',lat:30.2672,lng:-97.7431,status:'Active',tier:'Starter',start:'2022-01-01',mrr:1199,csm:'Tom Bennett',contact:'Sam Williams'},
+  {id:'CQ-1012',name:'LeanRoute Co',city:'Jacksonville',state:'FL',lat:30.3322,lng:-81.6557,status:'Active',tier:'Professional',start:'2022-08-01',mrr:1999,csm:'Tom Bennett',contact:'Jordan Brown'},
+  {id:'CQ-1013',name:'Maplewood Couriers',city:'Fort Worth',state:'TX',lat:32.7555,lng:-97.3308,status:'Active',tier:'Growth',start:'2024-09-01',mrr:2999,csm:'Sofia Reyes',contact:'Casey Davis'},
+  {id:'CQ-1014',name:'NorthStar Last Mile',city:'Columbus',state:'OH',lat:39.9612,lng:-82.9988,status:'Churned',tier:'Enterprise',start:'2023-04-01',mrr:799,csm:'Aisha Patel',contact:'Morgan Williams'},
+  {id:'CQ-1015',name:'Orbit Delivery Group',city:'Charlotte',state:'NC',lat:35.2271,lng:-80.8431,status:'Active',tier:'Starter',start:'2022-03-01',mrr:4999,csm:'Tom Bennett',contact:'Casey Williams'},
+  {id:'CQ-1016',name:'PinPoint Logistics',city:'Indianapolis',state:'IN',lat:39.7684,lng:-86.1581,status:'At Risk',tier:'Enterprise',start:'2024-08-01',mrr:2999,csm:'Sofia Reyes',contact:'Casey Williams'},
+  {id:'CQ-1017',name:'QuickLoad Fleet',city:'San Francisco',state:'CA',lat:37.7749,lng:-122.4194,status:'Active',tier:'Professional',start:'2024-06-01',mrr:499,csm:'Sofia Reyes',contact:'Morgan Johnson'},
+  {id:'CQ-1018',name:'RedArrow Freight',city:'Seattle',state:'WA',lat:47.6062,lng:-122.3321,status:'At Risk',tier:'Starter',start:'2024-05-01',mrr:2999,csm:'James Okafor',contact:'Casey Williams'},
+  {id:'CQ-1019',name:'SkyDash Couriers',city:'Denver',state:'CO',lat:39.7392,lng:-104.9903,status:'Active',tier:'Growth',start:'2022-06-01',mrr:799,csm:'Aisha Patel',contact:'Casey Williams'},
+  {id:'CQ-1020',name:'TurboRoute LLC',city:'Nashville',state:'TN',lat:36.1627,lng:-86.7816,status:'Churned',tier:'Professional',start:'2023-01-01',mrr:499,csm:'Sofia Reyes',contact:'Sam Johnson'},
+  {id:'CQ-1021',name:'UniSwift Delivery',city:'Oklahoma City',state:'OK',lat:35.4676,lng:-97.5164,status:'Active',tier:'Growth',start:'2024-02-01',mrr:499,csm:'Tom Bennett',contact:'Alex Wilson'},
+  {id:'CQ-1022',name:'VectorFleet Inc',city:'Atlanta',state:'GA',lat:33.749,lng:-84.388,status:'Active',tier:'Growth',start:'2024-08-01',mrr:2999,csm:'James Okafor',contact:'Sam Wilson'},
+  {id:'CQ-1023',name:'WestWind Express',city:'Las Vegas',state:'NV',lat:36.1699,lng:-115.1398,status:'Churned',tier:'Enterprise',start:'2022-09-01',mrr:4999,csm:'James Okafor',contact:'Sam Davis'},
+  {id:'CQ-1024',name:'Xpress Hub Logistics',city:'Portland',state:'OR',lat:45.5051,lng:-122.675,status:'Active',tier:'Enterprise',start:'2024-08-01',mrr:499,csm:'James Okafor',contact:'Jordan Williams'},
+  {id:'CQ-1025',name:'YardBird Courier Co',city:'Memphis',state:'TN',lat:35.1495,lng:-90.049,status:'Active',tier:'Starter',start:'2024-09-01',mrr:799,csm:'Aisha Patel',contact:'Jordan Williams'},
+  {id:'CQ-1026',name:'ZoomRoute Services',city:'Louisville',state:'KY',lat:38.2527,lng:-85.7585,status:'Active',tier:'Starter',start:'2022-02-01',mrr:499,csm:'Sofia Reyes',contact:'Alex Wilson'},
+  {id:'CQ-1027',name:'Clearpath Dispatch',city:'Baltimore',state:'MD',lat:39.2904,lng:-76.6122,status:'Active',tier:'Professional',start:'2024-08-01',mrr:799,csm:'Aisha Patel',contact:'Jordan Wilson'},
+  {id:'CQ-1028',name:'Driftwood Delivery',city:'Milwaukee',state:'WI',lat:43.0389,lng:-87.9065,status:'Churned',tier:'Enterprise',start:'2022-08-01',mrr:1999,csm:'James Okafor',contact:'Alex Williams'},
+  {id:'CQ-1029',name:'EdgeRun Couriers',city:'Boston',state:'MA',lat:42.3601,lng:-71.0589,status:'At Risk',tier:'Professional',start:'2023-07-01',mrr:1999,csm:'Priya Nair',contact:'Alex Williams'},
+  {id:'CQ-1030',name:'Fullsend Logistics',city:'Minneapolis',state:'MN',lat:44.9778,lng:-93.265,status:'At Risk',tier:'Professional',start:'2022-04-01',mrr:799,csm:'James Okafor',contact:'Casey Davis'},
+];
+
+const MONTHS = ['Jan-25','Feb-25','Mar-25','Apr-25','May-25','Jun-25','Jul-25','Aug-25','Sep-25','Oct-25','Nov-25','Dec-25','Jan-26','Feb-26','Mar-26'];
+
+// Usage data — abbreviated to last month (Mar-26) for table; full stored for charts
+const USAGE_RAW = {"CQ-1001":[{m:'Jan-25',insp:1362,dmg:86,dr:6.3,drv:68,api:4086},{m:'Feb-25',insp:1144,dmg:123,dr:10.8,drv:74,api:3432},{m:'Mar-25',insp:1650,dmg:82,dr:5.0,drv:129,api:9900},{m:'Apr-25',insp:1686,dmg:83,dr:4.9,drv:5,api:10116},{m:'May-25',insp:1607,dmg:103,dr:6.4,drv:147,api:12856},{m:'Jun-25',insp:1206,dmg:67,dr:5.6,drv:12,api:8442},{m:'Jul-25',insp:1582,dmg:58,dr:3.7,drv:154,api:9492},{m:'Aug-25',insp:1184,dmg:172,dr:14.5,drv:15,api:4736},{m:'Sep-25',insp:1124,dmg:149,dr:13.3,drv:56,api:3372},{m:'Oct-25',insp:1468,dmg:51,dr:3.5,drv:25,api:8808},{m:'Nov-25',insp:1459,dmg:99,dr:6.8,drv:71,api:5836},{m:'Dec-25',insp:1290,dmg:79,dr:6.1,drv:21,api:10320},{m:'Jan-26',insp:1386,dmg:196,dr:14.1,drv:23,api:4158},{m:'Feb-26',insp:1751,dmg:261,dr:14.9,drv:23,api:12257},{m:'Mar-26',insp:1257,dmg:178,dr:14.2,drv:117,api:3771,rep:23}],"CQ-1002":[{m:'Jan-25',insp:2227,dmg:289,dr:13,drv:185,api:11135},{m:'Feb-25',insp:2697,dmg:297,dr:11,drv:158,api:21576},{m:'Mar-25',insp:2362,dmg:323,dr:13.7,drv:195,api:16534},{m:'Apr-25',insp:2384,dmg:131,dr:5.5,drv:92,api:9536},{m:'May-25',insp:3107,dmg:281,dr:9,drv:133,api:9321},{m:'Jun-25',insp:2563,dmg:161,dr:6.3,drv:5,api:12815},{m:'Jul-25',insp:3268,dmg:161,dr:4.9,drv:231,api:22876},{m:'Aug-25',insp:2737,dmg:118,dr:4.3,drv:81,api:19159},{m:'Sep-25',insp:2765,dmg:132,dr:4.8,drv:70,api:8295},{m:'Oct-25',insp:3166,dmg:397,dr:12.5,drv:25,api:15830},{m:'Nov-25',insp:2343,dmg:99,dr:4.2,drv:204,api:16401},{m:'Dec-25',insp:2976,dmg:419,dr:14.1,drv:126,api:11904},{m:'Jan-26',insp:2058,dmg:243,dr:11.8,drv:90,api:12348},{m:'Feb-26',insp:3054,dmg:189,dr:6.2,drv:60,api:18324},{m:'Mar-26',insp:2309,dmg:295,dr:12.8,drv:122,api:11545,rep:50}],"CQ-1003":[{m:'Jan-25',insp:1881,dmg:205,dr:10.9,drv:107,api:9405},{m:'Feb-25',insp:2649,dmg:168,dr:6.3,drv:265,api:15894},{m:'Mar-25',insp:1992,dmg:66,dr:3.3,drv:71,api:7968},{m:'Apr-25',insp:1690,dmg:171,dr:10.1,drv:93,api:13520},{m:'May-25',insp:2276,dmg:207,dr:9.1,drv:103,api:15932},{m:'Jun-25',insp:1697,dmg:139,dr:8.2,drv:138,api:11879},{m:'Jul-25',insp:2621,dmg:310,dr:11.8,drv:105,api:13105},{m:'Aug-25',insp:2630,dmg:369,dr:14,drv:165,api:21040},{m:'Sep-25',insp:2580,dmg:234,dr:9.1,drv:214,api:12900},{m:'Oct-25',insp:1956,dmg:88,dr:4.5,drv:112,api:15648},{m:'Nov-25',insp:2423,dmg:123,dr:5.1,drv:150,api:12115},{m:'Dec-25',insp:2511,dmg:166,dr:6.6,drv:58,api:15066},{m:'Jan-26',insp:2326,dmg:199,dr:8.6,drv:118,api:18608},{m:'Feb-26',insp:2139,dmg:295,dr:13.8,drv:208,api:17112},{m:'Mar-26',insp:1738,dmg:159,dr:9.1,drv:167,api:12166,rep:5}],"CQ-1004":[{m:'Jan-25',insp:2413,dmg:137,dr:5.7,drv:55,api:9652},{m:'Feb-25',insp:1959,dmg:170,dr:8.7,drv:23,api:11754},{m:'Mar-25',insp:2310,dmg:268,dr:11.6,drv:103,api:13860},{m:'Apr-25',insp:1855,dmg:208,dr:11.2,drv:32,api:11130},{m:'May-25',insp:2553,dmg:289,dr:11.3,drv:123,api:7659},{m:'Jun-25',insp:2673,dmg:119,dr:4.5,drv:73,api:16038},{m:'Jul-25',insp:2748,dmg:278,dr:10.1,drv:231,api:19236},{m:'Aug-25',insp:2581,dmg:247,dr:9.6,drv:86,api:20648},{m:'Sep-25',insp:1974,dmg:117,dr:5.9,drv:168,api:9870},{m:'Oct-25',insp:2364,dmg:148,dr:6.3,drv:24,api:18912},{m:'Nov-25',insp:1987,dmg:135,dr:6.8,drv:143,api:5961},{m:'Dec-25',insp:1944,dmg:220,dr:11.3,drv:185,api:7776},{m:'Jan-26',insp:2132,dmg:202,dr:9.5,drv:111,api:6396},{m:'Feb-26',insp:2112,dmg:258,dr:12.2,drv:183,api:6336},{m:'Mar-26',insp:2205,dmg:315,dr:14.3,drv:81,api:13230,rep:34}],"CQ-1005":[{m:'Jan-25',insp:5607,dmg:772,dr:13.8,drv:504,api:22428},{m:'Feb-25',insp:4873,dmg:373,dr:7.7,drv:347,api:38984},{m:'Mar-25',insp:4124,dmg:355,dr:8.6,drv:70,api:28868},{m:'Apr-25',insp:5857,dmg:591,dr:10.1,drv:32,api:17571},{m:'May-25',insp:4055,dmg:346,dr:8.5,drv:30,api:20275},{m:'Jun-25',insp:4232,dmg:292,dr:6.9,drv:394,api:25392},{m:'Jul-25',insp:5960,dmg:480,dr:8.1,drv:88,api:35760},{m:'Aug-25',insp:4998,dmg:749,dr:15,drv:184,api:19992},{m:'Sep-25',insp:5563,dmg:601,dr:10.8,drv:36,api:22252},{m:'Oct-25',insp:5190,dmg:304,dr:5.9,drv:489,api:41520},{m:'Nov-25',insp:5952,dmg:510,dr:8.6,drv:267,api:29760},{m:'Dec-25',insp:5157,dmg:617,dr:12,drv:122,api:20628},{m:'Jan-26',insp:5090,dmg:720,dr:14.1,drv:299,api:40720},{m:'Feb-26',insp:5938,dmg:319,dr:5.4,drv:253,api:17814},{m:'Mar-26',insp:4443,dmg:498,dr:11.2,drv:417,api:13329,rep:50}],"CQ-1006":[{m:'Jan-25',insp:521,dmg:42,dr:8.1,drv:28,api:1563},{m:'Feb-25',insp:520,dmg:68,dr:13.1,drv:36,api:1560},{m:'Mar-25',insp:599,dmg:77,dr:12.9,drv:50,api:2396},{m:'Apr-25',insp:625,dmg:91,dr:14.6,drv:22,api:4375},{m:'May-25',insp:558,dmg:45,dr:8.1,drv:51,api:3906},{m:'Jun-25',insp:657,dmg:85,dr:12.9,drv:10,api:3285},{m:'Jul-25',insp:629,dmg:61,dr:9.7,drv:47,api:3774},{m:'Aug-25',insp:561,dmg:38,dr:6.8,drv:36,api:2244},{m:'Sep-25',insp:520,dmg:70,dr:13.5,drv:49,api:2600},{m:'Oct-25',insp:567,dmg:30,dr:5.3,drv:20,api:4536},{m:'Nov-25',insp:577,dmg:33,dr:5.7,drv:35,api:4616},{m:'Dec-25',insp:641,dmg:26,dr:4.1,drv:19,api:3846},{m:'Jan-26',insp:510,dmg:50,dr:9.8,drv:35,api:3570},{m:'Feb-26',insp:542,dmg:64,dr:11.8,drv:26,api:2710},{m:'Mar-26',insp:501,dmg:30,dr:6.0,drv:12,api:4008,rep:20}]};
+// Aggregate usage: per month, sum all customers
+const AGG_USAGE = MONTHS.map(m => {
+  let insp=0,drArr=[],drv=0,api=0;
+  Object.values(USAGE_RAW).forEach(rows=>{
+    const r=rows.find(x=>x.m===m);
+    if(r){insp+=r.insp;drArr.push(r.dr);drv+=r.drv;api+=r.api;}
+  });
+  return {m,insp,dr:drArr.length?+(drArr.reduce((a,b)=>a+b,0)/drArr.length).toFixed(1):0,drv,api};
+});
+
+const TICKETS = [
+  {id:'TKT-4001',cid:'CQ-1023',company:'WestWind Express',subject:'Wrong damage type detected',channel:'Slack Connect',priority:'Low',status:'Waiting on Customer',created:'2026-01-10',updated:'2026-04-03',csm:'Priya Nair',resDays:11,csat:4},
+  {id:'TKT-4002',cid:'CQ-1012',company:'LeanRoute Co',subject:'Camera angle guidance needed',channel:'Slack Connect',priority:'Critical',status:'In Progress',created:'2026-04-12',updated:'2026-04-04',csm:'Tom Bennett',resDays:7,csat:5},
+  {id:'TKT-4003',cid:'CQ-1003',company:'CitySwift Logistics',subject:'Camera angle guidance needed',channel:'Email',priority:'Low',status:'Open',created:'2026-03-21',updated:'2026-01-22',csm:'James Okafor',resDays:11,csat:5},
+  {id:'TKT-4004',cid:'CQ-1017',company:'QuickLoad Fleet',subject:'Can I get a training session for new drivers?',channel:'Intercom',priority:'Medium',status:'Resolved',created:'2026-04-15',updated:'2026-02-26',csm:'Tom Bennett',resDays:2,csat:null},
+  {id:'TKT-4005',cid:'CQ-1013',company:'Maplewood Couriers',subject:'Driver app crashing on iOS 17',channel:'Intercom',priority:'Medium',status:'Waiting on Customer',created:'2026-04-13',updated:'2026-01-23',csm:'James Okafor',resDays:null,csat:4},
+  {id:'TKT-4006',cid:'CQ-1019',company:'SkyDash Couriers',subject:'Dashboard not loading for new user',channel:'Intercom',priority:'Medium',status:'Resolved',created:'2026-03-07',updated:'2026-04-04',csm:'Sofia Reyes',resDays:7,csat:null},
+  {id:'TKT-4007',cid:'CQ-1021',company:'UniSwift Delivery',subject:'Single sign-on setup request',channel:'Intercom',priority:'Critical',status:'Escalated',created:'2026-04-19',updated:'2026-01-12',csm:'Sofia Reyes',resDays:9,csat:4},
+  {id:'TKT-4008',cid:'CQ-1027',company:'Clearpath Dispatch',subject:'Camera angle guidance needed',channel:'Intercom',priority:'Low',status:'In Progress',created:'2026-03-04',updated:'2026-02-10',csm:'Priya Nair',resDays:null,csat:4},
+  {id:'TKT-4009',cid:'CQ-1017',company:'QuickLoad Fleet',subject:'Fleet admin role not saving',channel:'Phone',priority:'Medium',status:'Escalated',created:'2026-04-14',updated:'2026-02-16',csm:'Aisha Patel',resDays:10,csat:4},
+  {id:'TKT-4010',cid:'CQ-1018',company:'RedArrow Freight',subject:'Can I get a training session for new drivers?',channel:'Phone',priority:'High',status:'In Progress',created:'2026-02-11',updated:'2026-04-20',csm:'Priya Nair',resDays:0,csat:null},
+  {id:'TKT-4011',cid:'CQ-1005',company:'EagleWing Freight',subject:'Need to add 10 more vehicles',channel:'Phone',priority:'Critical',status:'Waiting on Customer',created:'2026-04-14',updated:'2026-04-16',csm:'James Okafor',resDays:null,csat:3},
+  {id:'TKT-4012',cid:'CQ-1026',company:'ZoomRoute Services',subject:'Invoice discrepancy for March',channel:'Slack Connect',priority:'Low',status:'Resolved',created:'2026-02-18',updated:'2026-03-06',csm:'Tom Bennett',resDays:12,csat:null},
+  {id:'TKT-4013',cid:'CQ-1018',company:'RedArrow Freight',subject:'Dashboard not loading for new user',channel:'Intercom',priority:'Low',status:'Resolved',created:'2026-03-18',updated:'2026-01-25',csm:'Tom Bennett',resDays:6,csat:4},
+  {id:'TKT-4014',cid:'CQ-1024',company:'Xpress Hub Logistics',subject:'Invoice discrepancy for March',channel:'Slack Connect',priority:'Low',status:'Waiting on Customer',created:'2026-03-12',updated:'2026-01-15',csm:'Priya Nair',resDays:3,csat:5},
+  {id:'TKT-4015',cid:'CQ-1026',company:'ZoomRoute Services',subject:'MRV report format question',channel:'Intercom',priority:'Critical',status:'In Progress',created:'2026-02-26',updated:'2026-02-27',csm:'James Okafor',resDays:9,csat:5},
+  {id:'TKT-4016',cid:'CQ-1018',company:'RedArrow Freight',subject:'API rate limits being hit',channel:'Intercom',priority:'Medium',status:'Resolved',created:'2026-03-10',updated:'2026-03-28',csm:'Aisha Patel',resDays:10,csat:4},
+  {id:'TKT-4017',cid:'CQ-1005',company:'EagleWing Freight',subject:'Inspection photos low resolution',channel:'Email',priority:'High',status:'In Progress',created:'2026-02-08',updated:'2026-02-23',csm:'Sofia Reyes',resDays:12,csat:null},
+  {id:'TKT-4018',cid:'CQ-1016',company:'PinPoint Logistics',subject:'Wrong damage type detected',channel:'Intercom',priority:'High',status:'Waiting on Customer',created:'2026-04-15',updated:'2026-01-21',csm:'Priya Nair',resDays:11,csat:5},
+  {id:'TKT-4019',cid:'CQ-1023',company:'WestWind Express',subject:'MRV report format question',channel:'Phone',priority:'Critical',status:'Resolved',created:'2026-01-28',updated:'2026-01-24',csm:'Tom Bennett',resDays:11,csat:5},
+  {id:'TKT-4020',cid:'CQ-1028',company:'Driftwood Delivery',subject:'Bulk export not generating PDF',channel:'Intercom',priority:'Critical',status:'In Progress',created:'2026-04-27',updated:'2026-02-16',csm:'Sofia Reyes',resDays:4,csat:5},
+  {id:'TKT-4021',cid:'CQ-1018',company:'RedArrow Freight',subject:'Wrong damage type detected',channel:'Intercom',priority:'Critical',status:'Resolved',created:'2026-01-02',updated:'2026-01-21',csm:'Tom Bennett',resDays:null,csat:4},
+  {id:'TKT-4022',cid:'CQ-1015',company:'Orbit Delivery Group',subject:'DVSA compliance report template',channel:'Email',priority:'Critical',status:'In Progress',created:'2026-02-21',updated:'2026-03-06',csm:'Sofia Reyes',resDays:null,csat:5},
+  {id:'TKT-4023',cid:'CQ-1009',company:'IronPath Delivery',subject:'Bulk export not generating PDF',channel:'Slack Connect',priority:'Medium',status:'Open',created:'2026-04-21',updated:'2026-03-24',csm:'James Okafor',resDays:1,csat:4},
+  {id:'TKT-4024',cid:'CQ-1001',company:'Apex Last Mile LLC',subject:'Need to add 10 more vehicles',channel:'Phone',priority:'Low',status:'In Progress',created:'2026-02-17',updated:'2026-04-01',csm:'Priya Nair',resDays:13,csat:4},
+  {id:'TKT-4025',cid:'CQ-1028',company:'Driftwood Delivery',subject:'Inspection photos low resolution',channel:'In-App',priority:'Critical',status:'Open',created:'2026-02-13',updated:'2026-01-24',csm:'Priya Nair',resDays:null,csat:5},
+  {id:'TKT-4026',cid:'CQ-1029',company:'EdgeRun Couriers',subject:'Camera angle guidance needed',channel:'In-App',priority:'Critical',status:'In Progress',created:'2026-02-03',updated:'2026-01-20',csm:'James Okafor',resDays:11,csat:5},
+  {id:'TKT-4027',cid:'CQ-1021',company:'UniSwift Delivery',subject:'Wrong damage type detected',channel:'Phone',priority:'Critical',status:'In Progress',created:'2026-01-04',updated:'2026-02-25',csm:'Priya Nair',resDays:6,csat:5},
+  {id:'TKT-4028',cid:'CQ-1014',company:'NorthStar Last Mile',subject:'Single sign-on setup request',channel:'In-App',priority:'Medium',status:'Resolved',created:'2026-01-08',updated:'2026-03-25',csm:'Priya Nair',resDays:10,csat:5},
+  {id:'TKT-4029',cid:'CQ-1007',company:'GridRun Couriers',subject:'Need to add 10 more vehicles',channel:'Phone',priority:'High',status:'Open',created:'2026-02-16',updated:'2026-04-04',csm:'James Okafor',resDays:9,csat:4},
+  {id:'TKT-4030',cid:'CQ-1017',company:'QuickLoad Fleet',subject:'Driver app crashing on iOS 17',channel:'Slack Connect',priority:'High',status:'In Progress',created:'2026-04-28',updated:'2026-04-12',csm:'Aisha Patel',resDays:12,csat:null},
+  {id:'TKT-4031',cid:'CQ-1025',company:'YardBird Courier Co',subject:'Bulk export not generating PDF',channel:'Email',priority:'Low',status:'Open',created:'2026-03-07',updated:'2026-01-02',csm:'Tom Bennett',resDays:10,csat:null},
+  {id:'TKT-4032',cid:'CQ-1025',company:'YardBird Courier Co',subject:'Inspection photos low resolution',channel:'Phone',priority:'Critical',status:'Open',created:'2026-02-09',updated:'2026-01-10',csm:'Priya Nair',resDays:3,csat:4},
+  {id:'TKT-4033',cid:'CQ-1018',company:'RedArrow Freight',subject:'Single sign-on setup request',channel:'Phone',priority:'Low',status:'Resolved',created:'2026-04-24',updated:'2026-02-02',csm:'James Okafor',resDays:null,csat:null},
+  {id:'TKT-4034',cid:'CQ-1004',company:'DawnRoute Express',subject:'DVSA compliance report template',channel:'Intercom',priority:'Low',status:'Resolved',created:'2026-02-04',updated:'2026-01-23',csm:'James Okafor',resDays:2,csat:null},
+  {id:'TKT-4035',cid:'CQ-1012',company:'LeanRoute Co',subject:'API rate limits being hit',channel:'In-App',priority:'High',status:'In Progress',created:'2026-03-24',updated:'2026-01-25',csm:'Priya Nair',resDays:6,csat:5},
+  {id:'TKT-4036',cid:'CQ-1017',company:'QuickLoad Fleet',subject:'Bulk export not generating PDF',channel:'Slack Connect',priority:'Low',status:'Waiting on Customer',created:'2026-04-17',updated:'2026-03-02',csm:'Tom Bennett',resDays:2,csat:5},
+  {id:'TKT-4037',cid:'CQ-1006',company:'Falcon Parcel Services',subject:'API rate limits being hit',channel:'Email',priority:'Low',status:'In Progress',created:'2026-01-02',updated:'2026-01-08',csm:'Priya Nair',resDays:6,csat:4},
+  {id:'TKT-4038',cid:'CQ-1006',company:'Falcon Parcel Services',subject:'Integration sync delay with Geotab',channel:'Intercom',priority:'Critical',status:'In Progress',created:'2026-03-08',updated:'2026-04-24',csm:'Sofia Reyes',resDays:null,csat:4},
+  {id:'TKT-4039',cid:'CQ-1019',company:'SkyDash Couriers',subject:'MRV report format question',channel:'Email',priority:'Low',status:'In Progress',created:'2026-02-26',updated:'2026-01-13',csm:'Priya Nair',resDays:13,csat:5},
+  {id:'TKT-4040',cid:'CQ-1025',company:'YardBird Courier Co',subject:'Camera angle guidance needed',channel:'Slack Connect',priority:'Low',status:'Escalated',created:'2026-04-01',updated:'2026-03-07',csm:'Sofia Reyes',resDays:4,csat:5},
+  {id:'TKT-4041',cid:'CQ-1015',company:'Orbit Delivery Group',subject:'MRV report format question',channel:'Intercom',priority:'Critical',status:'In Progress',created:'2026-02-05',updated:'2026-01-14',csm:'Priya Nair',resDays:null,csat:5},
+  {id:'TKT-4042',cid:'CQ-1021',company:'UniSwift Delivery',subject:'Driver app crashing on iOS 17',channel:'Slack Connect',priority:'Low',status:'Waiting on Customer',created:'2026-03-04',updated:'2026-02-17',csm:'James Okafor',resDays:0,csat:4},
+  {id:'TKT-4043',cid:'CQ-1023',company:'WestWind Express',subject:'API rate limits being hit',channel:'Email',priority:'Low',status:'In Progress',created:'2026-04-23',updated:'2026-03-15',csm:'Priya Nair',resDays:8,csat:4},
+  {id:'TKT-4044',cid:'CQ-1021',company:'UniSwift Delivery',subject:'Fleet admin role not saving',channel:'Email',priority:'Low',status:'Waiting on Customer',created:'2026-02-08',updated:'2026-03-09',csm:'Sofia Reyes',resDays:6,csat:5},
+  {id:'TKT-4045',cid:'CQ-1011',company:'Keystone Dispatch',subject:'DVSA compliance report template',channel:'Slack Connect',priority:'Medium',status:'Open',created:'2026-02-05',updated:'2026-01-05',csm:'Priya Nair',resDays:null,csat:null},
+  {id:'TKT-4046',cid:'CQ-1011',company:'Keystone Dispatch',subject:'Inspection photos low resolution',channel:'Email',priority:'High',status:'In Progress',created:'2026-04-10',updated:'2026-04-09',csm:'Priya Nair',resDays:null,csat:5},
+  {id:'TKT-4047',cid:'CQ-1027',company:'Clearpath Dispatch',subject:'Integration sync delay with Geotab',channel:'In-App',priority:'High',status:'In Progress',created:'2026-01-23',updated:'2026-02-12',csm:'Tom Bennett',resDays:10,csat:5},
+  {id:'TKT-4048',cid:'CQ-1009',company:'IronPath Delivery',subject:'Can I get a training session for new drivers?',channel:'Email',priority:'Critical',status:'Waiting on Customer',created:'2026-02-04',updated:'2026-04-04',csm:'James Okafor',resDays:null,csat:3},
+  {id:'TKT-4049',cid:'CQ-1027',company:'Clearpath Dispatch',subject:'Invoice discrepancy for March',channel:'In-App',priority:'Medium',status:'Waiting on Customer',created:'2026-03-22',updated:'2026-01-19',csm:'Aisha Patel',resDays:null,csat:4},
+  {id:'TKT-4050',cid:'CQ-1001',company:'Apex Last Mile LLC',subject:'Bulk export not generating PDF',channel:'In-App',priority:'Critical',status:'In Progress',created:'2026-01-28',updated:'2026-03-04',csm:'Priya Nair',resDays:0,csat:4},
+  {id:'TKT-4051',cid:'CQ-1030',company:'Fullsend Logistics',subject:'Inspection photos low resolution',channel:'Phone',priority:'Critical',status:'Open',created:'2026-04-22',updated:'2026-04-06',csm:'Sofia Reyes',resDays:null,csat:4},
+  {id:'TKT-4052',cid:'CQ-1009',company:'IronPath Delivery',subject:'API rate limits being hit',channel:'Phone',priority:'Medium',status:'Open',created:'2026-02-21',updated:'2026-03-16',csm:'Tom Bennett',resDays:7,csat:3},
+  {id:'TKT-4053',cid:'CQ-1003',company:'CitySwift Logistics',subject:'API rate limits being hit',channel:'Phone',priority:'Medium',status:'Waiting on Customer',created:'2026-02-21',updated:'2026-02-21',csm:'Aisha Patel',resDays:6,csat:5},
+  {id:'TKT-4054',cid:'CQ-1016',company:'PinPoint Logistics',subject:'Webhook not firing on damage event',channel:'Slack Connect',priority:'High',status:'Waiting on Customer',created:'2026-03-06',updated:'2026-01-11',csm:'Aisha Patel',resDays:null,csat:5},
+  {id:'TKT-4055',cid:'CQ-1002',company:'BlueLine Delivery Co',subject:'Webhook not firing on damage event',channel:'Intercom',priority:'High',status:'Escalated',created:'2026-02-06',updated:'2026-01-08',csm:'James Okafor',resDays:null,csat:3},
+  {id:'TKT-4056',cid:'CQ-1025',company:'YardBird Courier Co',subject:'Invoice discrepancy for March',channel:'Intercom',priority:'Critical',status:'Resolved',created:'2026-02-06',updated:'2026-02-19',csm:'Sofia Reyes',resDays:11,csat:5},
+  {id:'TKT-4057',cid:'CQ-1030',company:'Fullsend Logistics',subject:'Driver app crashing on iOS 17',channel:'Slack Connect',priority:'Medium',status:'Escalated',created:'2026-02-27',updated:'2026-04-18',csm:'Sofia Reyes',resDays:null,csat:3},
+  {id:'TKT-4058',cid:'CQ-1003',company:'CitySwift Logistics',subject:'Integration sync delay with Geotab',channel:'In-App',priority:'Medium',status:'Open',created:'2026-04-01',updated:'2026-03-20',csm:'James Okafor',resDays:5,csat:4},
+  {id:'TKT-4059',cid:'CQ-1030',company:'Fullsend Logistics',subject:'Single sign-on setup request',channel:'Email',priority:'Low',status:'In Progress',created:'2026-02-25',updated:'2026-01-28',csm:'Aisha Patel',resDays:1,csat:5},
+  {id:'TKT-4060',cid:'CQ-1023',company:'WestWind Express',subject:'Fleet admin role not saving',channel:'Intercom',priority:'Low',status:'Resolved',created:'2026-03-11',updated:'2026-02-06',csm:'Tom Bennett',resDays:7,csat:5},
+  {id:'TKT-4061',cid:'CQ-1006',company:'Falcon Parcel Services',subject:'MRV report format question',channel:'In-App',priority:'Medium',status:'Waiting on Customer',created:'2026-03-24',updated:'2026-03-05',csm:'James Okafor',resDays:11,csat:null},
+  {id:'TKT-4062',cid:'CQ-1028',company:'Driftwood Delivery',subject:'Integration sync delay with Geotab',channel:'In-App',priority:'High',status:'Escalated',created:'2026-02-21',updated:'2026-01-16',csm:'James Okafor',resDays:1,csat:5},
+  {id:'TKT-4063',cid:'CQ-1012',company:'LeanRoute Co',subject:'Single sign-on setup request',channel:'In-App',priority:'Low',status:'Resolved',created:'2026-04-01',updated:'2026-03-07',csm:'James Okafor',resDays:5,csat:5},
+  {id:'TKT-4064',cid:'CQ-1026',company:'ZoomRoute Services',subject:'Dashboard not loading for new user',channel:'Email',priority:'Low',status:'Waiting on Customer',created:'2026-04-24',updated:'2026-04-06',csm:'Tom Bennett',resDays:6,csat:5},
+  {id:'TKT-4065',cid:'CQ-1018',company:'RedArrow Freight',subject:'Fleet admin role not saving',channel:'Email',priority:'Critical',status:'Escalated',created:'2026-02-06',updated:'2026-04-03',csm:'Priya Nair',resDays:null,csat:5},
+  {id:'TKT-4066',cid:'CQ-1009',company:'IronPath Delivery',subject:'Dashboard not loading for new user',channel:'Email',priority:'High',status:'In Progress',created:'2026-04-06',updated:'2026-01-18',csm:'Priya Nair',resDays:9,csat:null},
+  {id:'TKT-4067',cid:'CQ-1023',company:'WestWind Express',subject:'Driver app crashing on iOS 17',channel:'Phone',priority:'Medium',status:'Escalated',created:'2026-04-06',updated:'2026-01-04',csm:'Sofia Reyes',resDays:null,csat:5},
+  {id:'TKT-4068',cid:'CQ-1014',company:'NorthStar Last Mile',subject:'API rate limits being hit',channel:'Slack Connect',priority:'High',status:'In Progress',created:'2026-01-02',updated:'2026-04-19',csm:'Aisha Patel',resDays:2,csat:3},
+  {id:'TKT-4069',cid:'CQ-1012',company:'LeanRoute Co',subject:'Driver app crashing on iOS 17',channel:'Phone',priority:'Low',status:'Resolved',created:'2026-04-07',updated:'2026-01-01',csm:'James Okafor',resDays:null,csat:5},
+  {id:'TKT-4070',cid:'CQ-1003',company:'CitySwift Logistics',subject:'Webhook not firing on damage event',channel:'Email',priority:'High',status:'Waiting on Customer',created:'2026-04-16',updated:'2026-03-03',csm:'Aisha Patel',resDays:5,csat:null},
+  {id:'TKT-4071',cid:'CQ-1012',company:'LeanRoute Co',subject:'Can I get a training session?',channel:'Phone',priority:'Low',status:'Resolved',created:'2026-04-15',updated:'2026-03-08',csm:'Sofia Reyes',resDays:2,csat:4},
+  {id:'TKT-4072',cid:'CQ-1003',company:'CitySwift Logistics',subject:'MRV report format question',channel:'Intercom',priority:'Critical',status:'Escalated',created:'2026-02-18',updated:'2026-01-27',csm:'Tom Bennett',resDays:6,csat:null},
+  {id:'TKT-4073',cid:'CQ-1022',company:'VectorFleet Inc',subject:'Webhook not firing on damage event',channel:'Intercom',priority:'Medium',status:'Waiting on Customer',created:'2026-03-03',updated:'2026-04-28',csm:'Priya Nair',resDays:14,csat:null},
+  {id:'TKT-4074',cid:'CQ-1026',company:'ZoomRoute Services',subject:'Wrong damage type detected',channel:'Email',priority:'Critical',status:'In Progress',created:'2026-02-07',updated:'2026-02-05',csm:'Priya Nair',resDays:10,csat:null},
+  {id:'TKT-4075',cid:'CQ-1007',company:'GridRun Couriers',subject:'Wrong damage type detected',channel:'Intercom',priority:'High',status:'Resolved',created:'2026-01-03',updated:'2026-04-18',csm:'Tom Bennett',resDays:13,csat:5},
+  {id:'TKT-4076',cid:'CQ-1017',company:'QuickLoad Fleet',subject:'DVSA compliance report template',channel:'Email',priority:'Critical',status:'Open',created:'2026-04-05',updated:'2026-02-19',csm:'Aisha Patel',resDays:1,csat:4},
+  {id:'TKT-4077',cid:'CQ-1019',company:'SkyDash Couriers',subject:'Dashboard not loading for new user',channel:'Slack Connect',priority:'High',status:'Waiting on Customer',created:'2026-03-13',updated:'2026-04-19',csm:'Aisha Patel',resDays:2,csat:5},
+  {id:'TKT-4078',cid:'CQ-1013',company:'Maplewood Couriers',subject:'Wrong damage type detected',channel:'Intercom',priority:'Critical',status:'Open',created:'2026-04-11',updated:'2026-02-02',csm:'Tom Bennett',resDays:14,csat:5},
+  {id:'TKT-4079',cid:'CQ-1001',company:'Apex Last Mile LLC',subject:'Single sign-on setup request',channel:'Slack Connect',priority:'High',status:'Resolved',created:'2026-04-28',updated:'2026-01-28',csm:'James Okafor',resDays:null,csat:null},
+  {id:'TKT-4080',cid:'CQ-1025',company:'YardBird Courier Co',subject:'Single sign-on setup request',channel:'Slack Connect',priority:'Critical',status:'Escalated',created:'2026-01-07',updated:'2026-04-07',csm:'Tom Bennett',resDays:12,csat:null},
+];
+
+const FLEET = [
+  {id:'CQ-1001',name:'Apex Last Mile LLC',total:105,cargo:105,sprinter:0,box:0,pickup:0,ev:0,age:3.2,tel:'None',fms:'Custom',use:'Field Service'},
+  {id:'CQ-1002',name:'BlueLine Delivery Co',total:144,cargo:7,sprinter:44,box:24,pickup:25,ev:44,age:6.1,tel:'Webfleet',fms:'Fleetio',use:'Returns'},
+  {id:'CQ-1003',name:'CitySwift Logistics',total:22,cargo:11,sprinter:11,box:0,pickup:0,ev:0,age:3.5,tel:'Verizon Connect',fms:'None',use:'Returns'},
+  {id:'CQ-1004',name:'DawnRoute Express',total:172,cargo:31,sprinter:7,box:61,pickup:47,ev:26,age:4.2,tel:'Verizon Connect',fms:'FleetCheck',use:'Returns'},
+  {id:'CQ-1005',name:'EagleWing Freight',total:160,cargo:141,sprinter:11,box:5,pickup:1,ev:2,age:6.1,tel:'Samsara',fms:'Fleetio',use:'Long Haul'},
+  {id:'CQ-1006',name:'Falcon Parcel Services',total:17,cargo:12,sprinter:0,box:1,pickup:4,ev:0,age:5.8,tel:'Webfleet',fms:'FleetCheck',use:'Field Service'},
+  {id:'CQ-1007',name:'GridRun Couriers',total:183,cargo:52,sprinter:68,box:52,pickup:8,ev:3,age:1.6,tel:'Geotab',fms:'Custom',use:'Field Service'},
+  {id:'CQ-1008',name:'HorizonFleet Inc',total:175,cargo:44,sprinter:2,box:57,pickup:32,ev:40,age:4.8,tel:'Samsara',fms:'Verizon',use:'Returns'},
+  {id:'CQ-1009',name:'IronPath Delivery',total:106,cargo:44,sprinter:29,box:16,pickup:6,ev:11,age:4.1,tel:'None',fms:'None',use:'Returns'},
+  {id:'CQ-1010',name:'JetStop Express',total:159,cargo:26,sprinter:1,box:130,pickup:2,ev:0,age:6.8,tel:'Samsara',fms:'None',use:'Mixed'},
+  {id:'CQ-1011',name:'Keystone Dispatch',total:165,cargo:72,sprinter:38,box:43,pickup:1,ev:11,age:4.1,tel:'Samsara',fms:'Verizon',use:'Long Haul'},
+  {id:'CQ-1012',name:'LeanRoute Co',total:80,cargo:33,sprinter:41,box:5,pickup:1,ev:0,age:2.5,tel:'None',fms:'FleetCheck',use:'Last Mile Delivery'},
+  {id:'CQ-1013',name:'Maplewood Couriers',total:163,cargo:103,sprinter:42,box:10,pickup:2,ev:6,age:5.5,tel:'Verizon Connect',fms:'Verizon',use:'Long Haul'},
+  {id:'CQ-1014',name:'NorthStar Last Mile',total:117,cargo:51,sprinter:49,box:1,pickup:6,ev:10,age:3.4,tel:'Webfleet',fms:'None',use:'Returns'},
+  {id:'CQ-1015',name:'Orbit Delivery Group',total:181,cargo:91,sprinter:64,box:9,pickup:5,ev:12,age:6.1,tel:'None',fms:'FleetCheck',use:'Long Haul'},
+  {id:'CQ-1016',name:'PinPoint Logistics',total:34,cargo:30,sprinter:1,box:2,pickup:0,ev:1,age:6.7,tel:'Samsara',fms:'Fleetio',use:'Field Service'},
+  {id:'CQ-1017',name:'QuickLoad Fleet',total:100,cargo:28,sprinter:39,box:26,pickup:5,ev:2,age:3.5,tel:'None',fms:'Verizon',use:'Returns'},
+  {id:'CQ-1018',name:'RedArrow Freight',total:40,cargo:30,sprinter:0,box:10,pickup:0,ev:0,age:4.1,tel:'Webfleet',fms:'None',use:'Last Mile Delivery'},
+  {id:'CQ-1019',name:'SkyDash Couriers',total:184,cargo:97,sprinter:67,box:9,pickup:6,ev:5,age:1.8,tel:'Webfleet',fms:'FleetCheck',use:'Field Service'},
+  {id:'CQ-1020',name:'TurboRoute LLC',total:97,cargo:52,sprinter:36,box:7,pickup:0,ev:2,age:3.2,tel:'Webfleet',fms:'Fleetio',use:'Returns'},
+  {id:'CQ-1021',name:'UniSwift Delivery',total:95,cargo:80,sprinter:5,box:5,pickup:5,ev:0,age:1.8,tel:'Verizon Connect',fms:'Verizon',use:'Field Service'},
+  {id:'CQ-1022',name:'VectorFleet Inc',total:53,cargo:36,sprinter:5,box:7,pickup:0,ev:5,age:2.2,tel:'Verizon Connect',fms:'Custom',use:'Returns'},
+  {id:'CQ-1023',name:'WestWind Express',total:119,cargo:61,sprinter:24,box:0,pickup:2,ev:32,age:4.4,tel:'Samsara',fms:'Fleetio',use:'Long Haul'},
+  {id:'CQ-1024',name:'Xpress Hub Logistics',total:145,cargo:48,sprinter:2,box:86,pickup:0,ev:9,age:4.9,tel:'Webfleet',fms:'FleetCheck',use:'Long Haul'},
+  {id:'CQ-1025',name:'YardBird Courier Co',total:89,cargo:16,sprinter:13,box:24,pickup:32,ev:4,age:4.7,tel:'Webfleet',fms:'Fleetio',use:'Last Mile Delivery'},
+  {id:'CQ-1026',name:'ZoomRoute Services',total:86,cargo:37,sprinter:29,box:16,pickup:4,ev:0,age:4.4,tel:'Verizon Connect',fms:'FleetCheck',use:'Long Haul'},
+  {id:'CQ-1027',name:'Clearpath Dispatch',total:135,cargo:91,sprinter:12,box:10,pickup:12,ev:10,age:1.6,tel:'Webfleet',fms:'FleetCheck',use:'Field Service'},
+  {id:'CQ-1028',name:'Driftwood Delivery',total:197,cargo:5,sprinter:150,box:32,pickup:2,ev:8,age:2.2,tel:'Geotab',fms:'Custom',use:'Long Haul'},
+  {id:'CQ-1029',name:'EdgeRun Couriers',total:146,cargo:12,sprinter:12,box:84,pickup:6,ev:32,age:5.1,tel:'Geotab',fms:'Fleetio',use:'Last Mile Delivery'},
+  {id:'CQ-1030',name:'Fullsend Logistics',total:116,cargo:56,sprinter:24,box:7,pickup:17,ev:12,age:2.9,tel:'Webfleet',fms:'FleetCheck',use:'Last Mile Delivery'},
+];
+
+// ══ HELPERS ══════════════════════════════════════════════════
+function statusBadge(s){const k=s.replace(/\s/g,'').toLowerCase();return`<span class="badge badge-${k}">${s}</span>`;}
+function tierBadge(t){return`<span class="badge badge-${t.toLowerCase()}">${t}</span>`;}
+function prioBadge(p){return`<span class="badge badge-${p.toLowerCase()}">${p}</span>`;}
+function stars(n){if(!n)return'—';return '★'.repeat(n)+'☆'.repeat(5-n);}
+function fmtMRR(v){return v>=1000?`${(v/1000).toFixed(0)}k`:v;}
+function ageDays(created){const d=new Date('2026-04-27');const c=new Date(created);return Math.round((d-c)/86400000);}
+
+// ══ TAB SWITCHING ══════════════════════════════════════════
+function switchTab(name){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ══ OVERVIEW ═══════════════════════════════════════════════
+function initOverview(){
+  const active=CUSTOMERS.filter(c=>c.status==='Active');
+  const atrisk=CUSTOMERS.filter(c=>c.status==='At Risk');
+  const churned=CUSTOMERS.filter(c=>c.status==='Churned');
+  const totalMRR=CUSTOMERS.reduce((a,c)=>a+c.mrr,0);
+  document.getElementById('total-mrr').textContent=totalMRR.toLocaleString();
+  document.getElementById('cnt-active').textContent=active.length;
+  document.getElementById('cnt-atrisk').textContent=atrisk.length;
+  document.getElementById('cnt-churned').textContent=churned.length;
+  renderCustomerTable();
+  renderTierChart();
+  renderCSMChart();
+  renderMap();
+}
+
+function renderCustomerTable(){
+  const q=(document.getElementById('cust-search').value||'').toLowerCase();
+  const fs=document.getElementById('filt-status').value;
+  const ft=document.getElementById('filt-tier').value;
+  const fc=document.getElementById('filt-csm').value;
+  let data=CUSTOMERS.filter(c=>{
+    if(fs&&c.status!==fs)return false;
+    if(ft&&c.tier!==ft)return false;
+    if(fc&&c.csm!==fc)return false;
+    if(q&&!(c.name.toLowerCase().includes(q)||c.city.toLowerCase().includes(q)||c.csm.toLowerCase().includes(q)))return false;
+    return true;
+  });
+  document.getElementById('cust-count-label').textContent=`${data.length} result${data.length!==1?'s':''}`;
+  document.getElementById('customer-tbody').innerHTML=data.map(c=>`
+    <tr>
+      <td><strong style="font-weight:500;">${c.name}</strong></td>
+      <td>${c.city}, ${c.state}</td>
+      <td>${statusBadge(c.status)}</td>
+      <td>${tierBadge(c.tier)}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:12px;">$${c.mrr.toLocaleString()}</td>
+      <td>${c.csm}</td>
+      <td style="color:var(--muted);font-size:11px;">${c.start}</td>
+    </tr>`).join('');
+}
+
+function renderTierChart(){
+  const tiers=['Starter','Growth','Professional','Enterprise'];
+  const colors=['#d1fae5','#dbeafe','#ede9fe','#fce7f3'];
+  const tColors=['#065f46','#1e40af','#5b21b6','#9d174d'];
+  const data=tiers.map(t=>CUSTOMERS.filter(c=>c.tier===t).reduce((a,c)=>a+c.mrr,0));
+  const legend=document.getElementById('tier-legend');
+  legend.innerHTML=tiers.map((t,i)=>`<span class="legend-item"><span class="legend-dot" style="background:${tColors[i]};"></span>${t} ($${(data[i]/1000).toFixed(0)}k)</span>`).join('');
+  new Chart(document.getElementById('tierChart'),{
+    type:'doughnut',
+    data:{labels:tiers,datasets:[{data,backgroundColor:tColors,borderWidth:2,borderColor:'#ffffff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`$${ctx.parsed.toLocaleString()}`}}}}
+  });
+}
+
+function renderCSMChart(){
+  const csms=[...new Set(CUSTOMERS.map(c=>c.csm))];
+  const data=csms.map(csm=>CUSTOMERS.filter(c=>c.csm===csm).reduce((a,c)=>a+c.mrr,0));
+  new Chart(document.getElementById('csmChart'),{
+    type:'bar',
+    data:{labels:csms,datasets:[{label:'MRR',data,backgroundColor:'#1a6b4a',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>`$${v.toLocaleString()}`},grid:{color:'#f0efe9'}},x:{grid:{display:false}}}}
+  });
+}
+
+function renderMap(){
+  const svg=d3.select('#us-map').append('svg').attr('viewBox','0 0 900 560').attr('width','100%');
+  const path=d3.geoPath(d3.geoAlbersUsa().scale(1100).translate([450,280]));
+  const statusColor={'Active':'#10b981','At Risk':'#f59e0b','Churned':'#ef4444'};
+  d3.json('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json').then(us=>{
+    svg.selectAll('path').data(topojson.feature(us,us.objects.states).features).join('path')
+      .attr('d',path).attr('fill','#f0efe9').attr('stroke','#d4d3cc').attr('stroke-width',0.5);
+    CUSTOMERS.forEach(c=>{
+      const proj=d3.geoAlbersUsa().scale(1100).translate([450,280]);
+      const pt=proj([c.lng,c.lat]);
+      if(!pt)return;
+      svg.append('circle').attr('cx',pt[0]).attr('cy',pt[1]).attr('r',5)
+        .attr('fill',statusColor[c.status]||'#888').attr('opacity',0.85).attr('stroke','#fff').attr('stroke-width',1)
+        .append('title').text(`${c.name} (${c.status}) · $${c.mrr.toLocaleString()}/mo`);
+    });
+  }).catch(()=>{
+    svg.append('text').attr('x',450).attr('y',280).attr('text-anchor','middle')
+      .attr('fill','#888').attr('font-size',13).text('Map unavailable offline');
+  });
+}
+
+// ══ USAGE ═══════════════════════════════════════════════════
+function initUsage(){
+  const mar26=Object.entries(USAGE_RAW).map(([id,rows])=>{
+    const r=rows.find(x=>x.m==='Mar-26');
+    return r?{...r,id}:null;
+  }).filter(Boolean);
+  document.getElementById('avg-insp').textContent=Math.round(mar26.reduce((a,r)=>a+r.insp,0)/mar26.length).toLocaleString();
+  document.getElementById('avg-dmg').textContent=(mar26.reduce((a,r)=>a+r.dr,0)/mar26.length).toFixed(1)+'%';
+  document.getElementById('total-api').textContent=mar26.reduce((a,r)=>a+r.api,0).toLocaleString();
+  document.getElementById('total-drivers').textContent=mar26.reduce((a,r)=>a+r.drv,0).toLocaleString();
+
+  // populate customer selector
+  const sel=document.getElementById('usage-cust');
+  CUSTOMERS.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name;sel.appendChild(o);});
+
+  // usage detail table
+  const tbody=document.getElementById('usage-detail-tbody');
+  const allMar26=[];
+  CUSTOMERS.forEach(c=>{
+    const crows=USAGE_RAW[c.id];
+    if(!crows)return;
+    const r=crows.find(x=>x.m==='Mar-26');
+    if(r)allMar26.push({name:c.name,...r});
+  });
+  allMar26.sort((a,b)=>b.insp-a.insp);
+  tbody.innerHTML=allMar26.map(r=>{
+    const drColor=r.dr>=12?'var(--danger)':r.dr>=8?'var(--warn)':'var(--accent)';
+    return`<tr>
+      <td><strong style="font-weight:500;">${r.name}</strong></td>
+      <td>${r.insp.toLocaleString()}</td>
+      <td>${r.dmg||'—'}</td>
+      <td style="color:${drColor};font-weight:500;">${r.dr.toFixed(1)}%</td>
+      <td>${r.drv}</td>
+      <td>${r.api.toLocaleString()}</td>
+      <td>${r.rep||'—'}</td>
+    </tr>`;
+  }).join('');
+
+  renderUsageCharts();
+}
+
+let usageTrendChartInst=null,topInspChartInst=null,dmgDistChartInst=null;
+function renderUsageCharts(){
+  const custId=document.getElementById('usage-cust').value;
+  const metric=document.getElementById('usage-metric').value;
+  const metricKey={Inspections:'insp','Damage Rate (%)':'dr','Active Drivers':'drv','API Calls':'api'}[metric];
+
+  let trendData;
+  if(custId==='ALL'){
+    trendData=AGG_USAGE.map(r=>r[metricKey]);
+  } else {
+    const rows=USAGE_RAW[custId]||[];
+    trendData=MONTHS.map(m=>{const r=rows.find(x=>x.m===m);return r?r[metricKey]:0;});
+  }
+
+  if(usageTrendChartInst)usageTrendChartInst.destroy();
+  usageTrendChartInst=new Chart(document.getElementById('usageTrendChart'),{
+    type:'line',
+    data:{labels:MONTHS,datasets:[{label:metric,data:trendData,borderColor:'#1a6b4a',backgroundColor:'rgba(26,107,74,0.08)',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#1a6b4a'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:false,maxRotation:45,font:{size:10}},grid:{display:false}},y:{grid:{color:'#f0efe9'}}}}
+  });
+
+  // top 10 by inspections Mar-26
+  const mar26=CUSTOMERS.map(c=>{
+    const r=(USAGE_RAW[c.id]||[]).find(x=>x.m==='Mar-26');
+    return r?{name:c.name.split(' ').slice(0,2).join(' '),insp:r.insp}:null;
+  }).filter(Boolean).sort((a,b)=>b.insp-a.insp).slice(0,10);
+  if(topInspChartInst)topInspChartInst.destroy();
+  topInspChartInst=new Chart(document.getElementById('topInspChart'),{
+    type:'bar',
+    data:{labels:mar26.map(x=>x.name),datasets:[{label:'Inspections',data:mar26.map(x=>x.insp),backgroundColor:'#1a6b4a',borderRadius:3}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#f0efe9'}},y:{ticks:{font:{size:11}},grid:{display:false}}}}
+  });
+
+  // damage rate distribution
+  const allDr=CUSTOMERS.map(c=>{const r=(USAGE_RAW[c.id]||[]).find(x=>x.m==='Mar-26');return r?r.dr:null;}).filter(x=>x!==null);
+  const buckets=[0,0,0,0,0];
+  allDr.forEach(d=>{if(d<5)buckets[0]++;else if(d<8)buckets[1]++;else if(d<11)buckets[2]++;else if(d<14)buckets[3]++;else buckets[4]++;});
+  if(dmgDistChartInst)dmgDistChartInst.destroy();
+  dmgDistChartInst=new Chart(document.getElementById('dmgDistChart'),{
+    type:'bar',
+    data:{labels:['<5%','5–8%','8–11%','11–14%','14%+'],datasets:[{label:'Customers',data:buckets,backgroundColor:['#10b981','#34d399','#f59e0b','#f97316','#ef4444'],borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{grid:{color:'#f0efe9'},ticks:{stepSize:1}},x:{grid:{display:false}}}}
+  });
+}
+
+// ══ SUPPORT ═════════════════════════════════════════════════
+function initSupport(){
+  const open=TICKETS.filter(t=>!['Resolved'].includes(t.status));
+  const critOpen=TICKETS.filter(t=>t.priority==='Critical'&&t.status!=='Resolved');
+  const csats=TICKETS.filter(t=>t.csat).map(t=>t.csat);
+  const avgCsat=csats.length?(csats.reduce((a,b)=>a+b,0)/csats.length).toFixed(2):0;
+  const resDays=TICKETS.filter(t=>t.resDays!=null&&t.resDays>0).map(t=>t.resDays);
+  const avgRes=resDays.length?(resDays.reduce((a,b)=>a+b,0)/resDays.length).toFixed(1):0;
+  document.getElementById('tkts-open').textContent=open.length;
+  document.getElementById('avg-csat').textContent=avgCsat;
+  document.getElementById('avg-resolution').textContent=avgRes;
+  document.getElementById('tkts-critical').textContent=critOpen.length;
+
+  renderTicketTable();
+
+  // status donut
+  const statuses=['Open','In Progress','Resolved','Escalated','Waiting on Customer'];
+  const statusColors=['#3b82f6','#60a5fa','#10b981','#ef4444','#f59e0b'];
+  const statusCounts=statuses.map(s=>TICKETS.filter(t=>t.status===s).length);
+  new Chart(document.getElementById('tktStatusChart'),{
+    type:'doughnut',
+    data:{labels:statuses,datasets:[{data:statusCounts,backgroundColor:statusColors,borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:true,position:'right',labels:{font:{size:10},boxWidth:10}}}}
+  });
+
+  // channel donut
+  const channels=['Intercom','Email','Slack Connect','Phone','In-App'];
+  const chColors=['#8b5cf6','#1d4ed8','#059669','#f97316','#ec4899'];
+  const chCounts=channels.map(ch=>TICKETS.filter(t=>t.channel===ch).length);
+  new Chart(document.getElementById('tktChannelChart'),{
+    type:'doughnut',
+    data:{labels:channels,datasets:[{data:chCounts,backgroundColor:chColors,borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:true,position:'right',labels:{font:{size:10},boxWidth:10}}}}
+  });
+
+  // CSAT by CSM
+  const csms=[...new Set(TICKETS.map(t=>t.csm))];
+  const csmCsat=csms.map(csm=>{const s=TICKETS.filter(t=>t.csm===csm&&t.csat).map(t=>t.csat);return s.length?(s.reduce((a,b)=>a+b,0)/s.length).toFixed(2):0;});
+  new Chart(document.getElementById('csatCsmChart'),{
+    type:'bar',
+    data:{labels:csms.map(c=>c.split(' ')[0]),datasets:[{label:'CSAT',data:csmCsat,backgroundColor:'#1a6b4a',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:3.5,max:5,grid:{color:'#f0efe9'}},x:{grid:{display:false}}}}
+  });
+
+  // ageing
+  const openTkts=TICKETS.filter(t=>t.status!=='Resolved');
+  const ageBuckets=[0,0,0,0];
+  openTkts.forEach(t=>{const d=ageDays(t.created);if(d<=7)ageBuckets[0]++;else if(d<=30)ageBuckets[1]++;else if(d<=60)ageBuckets[2]++;else ageBuckets[3]++;});
+  new Chart(document.getElementById('ageingChart'),{
+    type:'bar',
+    data:{labels:['≤7 days','8–30 days','31–60 days','>60 days'],datasets:[{label:'Tickets',data:ageBuckets,backgroundColor:['#10b981','#f59e0b','#f97316','#ef4444'],borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{grid:{color:'#f0efe9'},ticks:{stepSize:2}},x:{grid:{display:false}}}}
+  });
+}
+
+function renderTicketTable(){
+  const q=(document.getElementById('tkt-search').value||'').toLowerCase();
+  const fs=document.getElementById('filt-tkt-status').value;
+  const fp=document.getElementById('filt-tkt-priority').value;
+  const fc=document.getElementById('filt-tkt-channel').value;
+  let data=TICKETS.filter(t=>{
+    if(fs&&t.status!==fs)return false;
+    if(fp&&t.priority!==fp)return false;
+    if(fc&&t.channel!==fc)return false;
+    if(q&&!(t.company.toLowerCase().includes(q)||t.subject.toLowerCase().includes(q)||t.csm.toLowerCase().includes(q)))return false;
+    return true;
+  });
+  document.getElementById('tkt-count-label').textContent=`${data.length} result${data.length!==1?'s':''}`;
+  document.getElementById('ticket-tbody').innerHTML=data.map(t=>`
+    <tr>
+      <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);">${t.id}</td>
+      <td style="font-weight:500;font-size:12px;">${t.company}</td>
+      <td style="font-size:12px;">${t.subject}</td>
+      <td style="font-size:11px;color:var(--muted);">${t.channel}</td>
+      <td>${prioBadge(t.priority)}</td>
+      <td>${statusBadge(t.status)}</td>
+      <td style="font-size:11px;">${t.csm}</td>
+      <td style="font-size:11px;color:var(--muted);">${t.created}</td>
+      <td style="font-size:12px;">${t.resDays!=null?t.resDays+'d':'—'}</td>
+      <td style="color:#f59e0b;font-size:12px;">${stars(t.csat)}</td>
+    </tr>`).join('');
+}
+
+// ══ FLEET ════════════════════════════════════════════════════
+function initFleet(){
+  const totalV=FLEET.reduce((a,f)=>a+f.total,0);
+  const avgAge=(FLEET.reduce((a,f)=>a+f.age,0)/FLEET.length).toFixed(1);
+  const totalEV=FLEET.reduce((a,f)=>a+f.ev,0);
+  const telCounts={};
+  FLEET.forEach(f=>{telCounts[f.tel]=(telCounts[f.tel]||0)+1;});
+  const topTel=Object.entries(telCounts).sort((a,b)=>b[1]-a[1])[0][0];
+  document.getElementById('total-vehicles').textContent=totalV.toLocaleString();
+  document.getElementById('avg-fleet-age').textContent=avgAge;
+  document.getElementById('total-ev').textContent=totalEV;
+  document.getElementById('top-telematic').textContent=topTel;
+
+  // vehicle type donut
+  const vTypes={Cargo:0,Sprinter:0,Box:0,Pickup:0,Electric:0};
+  FLEET.forEach(f=>{vTypes.Cargo+=f.cargo;vTypes.Sprinter+=f.sprinter;vTypes.Box+=f.box;vTypes.Pickup+=f.pickup;vTypes.Electric+=f.ev;});
+  new Chart(document.getElementById('vTypeChart'),{
+    type:'doughnut',
+    data:{labels:Object.keys(vTypes),datasets:[{data:Object.values(vTypes),backgroundColor:['#1a6b4a','#3b82f6','#8b5cf6','#f59e0b','#10b981'],borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:true,position:'right',labels:{font:{size:11},boxWidth:10}}}}
+  });
+
+  // telematics donut
+  const tels=Object.entries(telCounts).sort((a,b)=>b[1]-a[1]);
+  new Chart(document.getElementById('telChart'),{
+    type:'doughnut',
+    data:{labels:tels.map(x=>x[0]),datasets:[{data:tels.map(x=>x[1]),backgroundColor:['#1a6b4a','#3b82f6','#8b5cf6','#f59e0b','#ef4444'],borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:true,position:'right',labels:{font:{size:11},boxWidth:10}}}}
+  });
+
+  // FMS bar
+  const fmsCounts={};
+  FLEET.forEach(f=>{fmsCounts[f.fms]=(fmsCounts[f.fms]||0)+1;});
+  const fmsSorted=Object.entries(fmsCounts).sort((a,b)=>b[1]-a[1]);
+  new Chart(document.getElementById('fmsChart'),{
+    type:'bar',
+    data:{labels:fmsSorted.map(x=>x[0]),datasets:[{label:'Customers',data:fmsSorted.map(x=>x[1]),backgroundColor:'#3b82f6',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{grid:{color:'#f0efe9'},ticks:{stepSize:1}},x:{grid:{display:false}}}}
+  });
+
+  // use case bar
+  const ucCounts={};
+  FLEET.forEach(f=>{ucCounts[f.use]=(ucCounts[f.use]||0)+1;});
+  const ucSorted=Object.entries(ucCounts).sort((a,b)=>b[1]-a[1]);
+  new Chart(document.getElementById('usecaseChart'),{
+    type:'bar',
+    data:{labels:ucSorted.map(x=>x[0]),datasets:[{label:'Customers',data:ucSorted.map(x=>x[1]),backgroundColor:'#8b5cf6',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{grid:{color:'#f0efe9'},ticks:{stepSize:1}},x:{grid:{display:false}}}}
+  });
+
+  // fleet table
+  const segColors={cargo:'#1a6b4a',sprinter:'#3b82f6',box:'#8b5cf6',pickup:'#f59e0b',ev:'#10b981'};
+  const tbody=document.getElementById('fleet-tbody');
+  tbody.innerHTML=FLEET.map(f=>{
+    const bars=['cargo','sprinter','box','pickup','ev'].map(k=>`<div class="fleet-segment" style="width:${Math.round(f[k]/f.total*100)}%;background:${segColors[k]};"></div>`).join('');
+    return`<tr>
+      <td style="font-weight:500;font-size:12px;">${f.name}</td>
+      <td>${f.total}</td>
+      <td style="min-width:100px;"><div class="fleet-bar">${bars}</div><div style="font-size:10px;color:var(--muted);">C:${f.cargo} S:${f.sprinter} B:${f.box} P:${f.pickup} EV:${f.ev}</div></td>
+      <td>${f.ev}</td>
+      <td>${f.age.toFixed(1)}</td>
+      <td style="font-size:11px;">${f.tel}</td>
+      <td style="font-size:11px;">${f.fms}</td>
+      <td style="font-size:11px;">${f.use}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══ BOOT ═════════════════════════════════════════════════════
+initOverview();
+initUsage();
+initSupport();
+initFleet();
+</script>
+</body>
+</html>
